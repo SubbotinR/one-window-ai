@@ -1,0 +1,23 @@
+:root{--ink:#101828;--mute:#5b6577;--line:#d5dbe5;--bg:#f3f5f8;--card:#fff;--acc:#2b50ff;--warn:#b54708;--ok:#087443;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--ink)}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ecf4;--mute:#9aa6bb;--line:#2a3345;--bg:#0f1420;--card:#161c2b;--acc:#7b93ff;--warn:#f5a45c;--ok:#4cc38a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg)}button,textarea{font:inherit;color:inherit}
+.shell{display:grid;grid-template-columns:280px 1fr;min-height:100vh;max-width:1100px;margin:0 auto}
+.rail{padding:28px 24px;border-right:1px solid var(--line)}h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 24px;font-size:14px}
+.chain{list-style:none;margin:0;padding:0 0 0 7px;border-left:2px solid var(--line)}
+.src{position:relative;padding:0 0 18px 18px}.src button{all:unset;cursor:default;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.src.ready button{cursor:pointer}.src small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.dot{position:absolute;left:-9px;top:4px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--line);transition:all .3s}
+.st{font-size:12px;color:var(--mute)}.active .dot{background:var(--acc);border-color:var(--acc)}.active .st{color:var(--acc)}
+.ready .dot{border-color:var(--ok)}.spent .dot{background:var(--warn);border-color:var(--warn)}.spent b{text-decoration:line-through;color:var(--mute)}.spent .st{color:var(--warn)}
+.connect{margin:8px 0 16px;display:grid;gap:6px}.dev{margin-top:24px;font-size:13px;color:var(--mute)}.dev label,.dev button{display:block;margin:8px 0}
+.dev button{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.chat{display:flex;flex-direction:column;height:100vh;padding:0 24px}.log{flex:1;overflow:auto;padding:28px 0}
+.empty{margin-top:12vh}.empty h2{font-size:30px;line-height:1.15;max-width:18ch;margin:0 0 20px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer}
+section{margin-bottom:26px;max-width:70ch}.q{font-weight:600;margin:0 0 8px}.a{line-height:1.6}.a pre{overflow:auto;background:var(--card);padding:12px;border-radius:8px}
+.by{color:var(--mute);font-size:12px}.notice{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--warn);background:var(--card);color:var(--warn);font-size:14px}
+.err{color:var(--warn)}.err button{all:unset;cursor:pointer;text-decoration:underline}
+.composer{display:flex;gap:8px;padding:14px 0 22px}.composer textarea{flex:1;resize:none;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.composer>button{border:0;border-radius:12px;padding:0 20px;background:var(--acc);color:#fff;cursor:pointer}.composer>button:disabled{opacity:.4}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.shell{grid-template-columns:1fr}.rail{border:0;border-bottom:1px solid var(--line)}.chat{height:auto;min-height:70vh}}
