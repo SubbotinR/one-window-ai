@@ -27,6 +27,7 @@ export function App() {
   const [notices, setNotices] = useState<{ at: number; text: string }[]>([]);
   const [allSpent, setAllSpent] = useState(false);
   const [sim, setSim] = useState(false);
+  const [demoHint, setDemoHint] = useState('');
   const asked = useRef<{ q: string; at: number; tried: Set<Src> } | null>(null);
   const labels = useRef<Record<number, string>>({});
   const turnCount = useRef(0);
@@ -45,36 +46,38 @@ export function App() {
     return true;
   }, [client]);
 
-   // We removed the separate go helper because we need to ensure the
-   // provider has switched before labeling and sending.
+  // Send on whichever source is active now, and record who answered.
+  const go = async (question: string, at: number) => {
+    const by = nameOf(client.state);
+    labels.current[at] = by;
+    await send(question);
+  };
 
   const ask = async (q: string) => {
     const question = q.trim();
     if (!question || busy) return;
     setText(''); setAllSpent(false);
     const at = turnCount.current;
-    asked.current = { q: question, at, tried: new Set() };
+    const tried = new Set<Src>();
+    asked.current = { q: question, at, tried };
     const from = srcOf(client.state);
-    // The simulation only triggers when both sources are connected.  If you
-    // want the demo to work even with a single source, we can skip the
-    // `otherOf` check.  The original behaviour was intentional but makes
-    // the feature hard to test when only one account is connected.
-    if (sim && from) {
-      console.debug('Simulating limit for', from);
-      const other = otherOf(client.state) as Src | null;
-      if (other) {
-        // Directly switch to the alternate source
-        await handoff(from, 'hit its limit (simulated)', at);
+    if (sim) {
+      // Never answer from the same source and pretend it switched.
+      if (!from || !otherOf(client.state)) {
+        setText(question);
+        setDemoHint('The demo needs two sources. Add a backup in the sidebar, then send again.');
+        return;
       }
-      // Clear the simulation flag for subsequent queries
+      setDemoHint('');
+      tried.add(from);
       setSim(false);
+      if (!(await handoff(from, 'hit its limit (simulated)', at))) {
+        setText(question);
+        setDemoHint('Could not switch to the backup source. Reconnect it and try again.');
+        return;
+      }
     }
-     // After any simulated handoff, send the question with the active source
-     await send(question);
-     // Record which provider answered this turn
-     labels.current[at] = nameOf(client.state);
-     // Disable simulation for subsequent questions
-     if (sim) setSim(false);
+    await go(question, at);
   };
 
   // On a limit refusal: drop the failed turn, move to the other source, ask the same question once.
@@ -84,6 +87,8 @@ export function App() {
     const from = srcOf(client.state);
     if (!from || a.tried.has(from)) { setSpent((p) => (from ? { ...p, [from]: LIMITS[refusal] } : p)); setAllSpent(true); return; }
     a.tried.add(from);
+    const next = otherOf(client.state);
+    if (next && a.tried.has(next)) { setSpent((p) => ({ ...p, [from]: LIMITS[refusal] })); setAllSpent(true); return; }
     void (async () => {
       if (await handoff(from, LIMITS[refusal], a.at)) { dropFailedTurn(); await go(a.q, a.at); } else setAllSpent(true);
     })();
@@ -123,6 +128,13 @@ export function App() {
           ))}
         </ol>
         {!cur && <div className="connect"><ConnectButton />{free?.left != null && <small>{free.left} free answers left on this site</small>}</div>}
+        {cur && !other && (
+          <div className="connect">
+            {cur === 'wallet'
+              ? <button onClick={() => void client.signIn('openrouter')}>Add OpenRouter as backup</button>
+              : <button onClick={() => void client.connect()}>Add AI Wallet as backup</button>}
+          </div>
+        )}
         <details className="dev"><summary>Demo controls</summary>
           <label><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} /> Simulate a limit on the next question</label>
           <button onClick={() => { setSpent({}); setAllSpent(false); }}>Clear limit marks</button>
@@ -144,6 +156,7 @@ export function App() {
               {labels.current[i] && t.answer && <small className="by">Answered by {labels.current[i]}</small>}
             </section>
           ))}
+          {demoHint && !other && <p className="notice" role="status">{demoHint}</p>}
           {error && !allSpent && <p className="err" role="alert">{error}</p>}
           {allSpent && <p className="err" role="alert">Every connected source is out of allowance. Connect another account or <button onClick={() => { setSpent({}); setAllSpent(false); }}>try again</button>.</p>}
         </div>
