@@ -28,6 +28,7 @@ export function App() {
   const [allSpent, setAllSpent] = useState(false);
   const [sim, setSim] = useState(false);
   const [demoHint, setDemoHint] = useState('');
+  const [waiting, setWaiting] = useState<{ q: string; at: number; from: string } | null>(null);
   const asked = useRef<{ q: string; at: number; tried: Set<Src> } | null>(null);
   const labels = useRef<Record<number, string>>({});
   const turnCount = useRef(0);
@@ -56,16 +57,22 @@ export function App() {
   const ask = async (q: string) => {
     const question = q.trim();
     if (!question || busy) return;
-    setText(''); setAllSpent(false);
+    setText(''); setAllSpent(false); setWaiting(null);
     const at = turnCount.current;
     const tried = new Set<Src>();
     asked.current = { q: question, at, tried };
     const from = srcOf(client.state);
     if (sim) {
-      // Never answer from the same source and pretend it switched.
-      if (!from || !otherOf(client.state)) {
+      if (!from) return;
+      // No backup source, but the wallet may hold another AI: the page can't pick it, so the visitor does.
+      if (from === 'wallet' && !otherOf(client.state) && client.state.status === 'connected') {
+        setSim(false);
+        setWaiting({ q: question, at, from: client.state.providerName });
+        return;
+      }
+      if (!otherOf(client.state)) {
         setText(question);
-        setDemoHint('The demo needs two sources. Add a backup in the sidebar, then send again.');
+        setDemoHint('Add AI Wallet as a backup in the sidebar, then send again.');
         return;
       }
       setDemoHint('');
@@ -79,6 +86,14 @@ export function App() {
     }
     await go(question, at);
   };
+
+  // Re-ask as soon as the wallet reports a different AI.
+  useEffect(() => {
+    if (!waiting || busy || state.status !== 'connected' || state.account || state.providerName === waiting.from) return;
+    setWaiting(null);
+    setNotices((n) => [...n, { at: waiting.at, text: `${waiting.from} hit its limit (simulated). Continued with ${state.providerName}.` }]);
+    void go(waiting.q, waiting.at);
+  }, [state, waiting, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On a limit refusal: drop the failed turn, move to the other source, ask the same question once.
   useEffect(() => {
@@ -138,7 +153,7 @@ export function App() {
         <details className="dev"><summary>Demo controls</summary>
           <label><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} /> Simulate a limit on the next question</label>
           <button onClick={() => { setSpent({}); setAllSpent(false); }}>Clear limit marks</button>
-          <button onClick={() => { reset(); setNotices([]); labels.current = {}; }}>New chat</button>
+          <button onClick={() => { reset(); setNotices([]); setWaiting(null); labels.current = {}; }}>New chat</button>
         </details>
       </aside>
 
@@ -156,6 +171,7 @@ export function App() {
               {labels.current[i] && t.answer && <small className="by">Answered by {labels.current[i]}</small>}
             </section>
           ))}
+          {waiting && <p className="notice" role="status">{waiting.from} hit its limit (simulated). Open AI Wallet and switch this site to another AI. Your question “{waiting.q}” will be sent automatically.</p>}
           {demoHint && !other && <p className="notice" role="status">{demoHint}</p>}
           {error && !allSpent && <p className="err" role="alert">{error}</p>}
           {allSpent && <p className="err" role="alert">Every connected source is out of allowance. Connect another account or <button onClick={() => { setSpent({}); setAllSpent(false); }}>try again</button>.</p>}
