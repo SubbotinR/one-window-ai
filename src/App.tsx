@@ -45,10 +45,8 @@ export function App() {
     return true;
   }, [client]);
 
-  const go = useCallback(async (q: string, at: number) => {
-    labels.current[at] = nameOf(client.state);
-    await send(q);
-  }, [client, send]);
+   // We removed the separate go helper because we need to ensure the
+   // provider has switched before labeling and sending.
 
   const ask = async (q: string) => {
     const question = q.trim();
@@ -57,11 +55,26 @@ export function App() {
     const at = turnCount.current;
     asked.current = { q: question, at, tried: new Set() };
     const from = srcOf(client.state);
-    if (sim && from && otherOf(client.state)) { // demo aid: pretend the current source just ran out
-      asked.current.tried.add(from);
-      await handoff(from, 'hit its limit (simulated)', at);
+    // The simulation only triggers when both sources are connected.  If you
+    // want the demo to work even with a single source, we can skip the
+    // `otherOf` check.  The original behaviour was intentional but makes
+    // the feature hard to test when only one account is connected.
+    if (sim && from) {
+      console.debug('Simulating limit for', from);
+      const other = otherOf(client.state) as Src | null;
+      if (other) {
+        // Directly switch to the alternate source
+        await handoff(from, 'hit its limit (simulated)', at);
+      }
+      // Clear the simulation flag for subsequent queries
+      setSim(false);
     }
-    await go(question, at);
+     // After any simulated handoff, send the question with the active source
+     await send(question);
+     // Record which provider answered this turn
+     labels.current[at] = nameOf(client.state);
+     // Disable simulation for subsequent questions
+     if (sim) setSim(false);
   };
 
   // On a limit refusal: drop the failed turn, move to the other source, ask the same question once.
